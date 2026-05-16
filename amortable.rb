@@ -1,11 +1,10 @@
-#--
 # amortable - Loan payment calculator and amortization schedule printer
-# Version: 0.1.0
+# Version: 0.1.1
 # Made by: francisco@tolesco.com
-# Date: 2016/10/31
+# Date: 2026/05/16
 #
 # The MIT License
-# Copyright (c) 2015-2016 Jesús Francisco Rodríguez Pérez (tolesco)
+# Copyright (c) 2015-2026 Jesús Francisco Rodríguez Pérez (tolesco)
 #
 # Permission is hereby granted, free of charge, to any person obtaining
 # a copy of this software and associated documentation files (the
@@ -25,123 +24,230 @@
 # LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 # OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-#++
 
-class Loan
-  # Make attributes accessible
-  attr_accessor :principal, :interest_rate, :periods, :payment_type
+# ─────────────────────────────────────────────
+#  Value Objects
+# ─────────────────────────────────────────────
 
-  def initialize(principal, interest_rate, periods, payment_type)
-    @principal = principal
-    @interest_rate = interest_rate
-    @periods = periods
-    @payment_type = payment_type
+PaymentType = Struct.new(:code, :name, :yearly_frequency)
+
+PAYMENT_TYPES = {
+  1 => PaymentType.new(1, "Monthly",   12),
+  2 => PaymentType.new(2, "Biweekly",  26),
+  3 => PaymentType.new(3, "Weekly",    52)
+}.freeze
+
+AmortizationRow = Struct.new(:period, :payment, :principal, :interest, :balance)
+
+# ─────────────────────────────────────────────
+#  Loan (data object)
+# ─────────────────────────────────────────────
+
+Loan = Struct.new(:principal, :annual_rate, :periods, :payment_type) do
+  def periodic_rate
+    annual_rate / payment_type.yearly_frequency
   end
-
-  # Return yearly frecuency by selected payment type
-  def payment_type_yearly_frecuency(payment_type)
-    case payment_type
-    when 1 then 12
-    when 2 then 26
-    when 3 then 52
-    else 12
-    end
-  end
-
-  def payment_type_name(payment_type)
-    case payment_type
-    when 1 then 'monthly'
-    when 2 then 'biweekly'
-    when 3 then 'weekly'
-    else 'monthly'
-    end
-  end
-
-  # Return fixed payment during all loan
-  def payment(principal, interest_rate, payment_type, periods)
-    (principal * ( (interest_rate/payment_type_yearly_frecuency(payment_type)/(1-((1+interest_rate/payment_type_yearly_frecuency(payment_type))**(periods * -1)))) )).round(2)
-  end
-
-  # Print an amortization table for this loan
-  def amortization_table(loan)
-    # New empty arrays
-    periods = Array.new(loan.periods)
-    payments = Array.new(loan.periods)
-    principals = Array.new(loan.periods)
-    interests = Array.new(loan.periods)
-    balances = Array.new(loan.periods)
-
-    # Initial conditions
-    payments[0] = 0
-    principals[0] = 0
-    interests[0] = 0
-    balances[0] = loan.principal
-
-    # Fill arrays
-    for i in(1..loan.periods)
-      if i != loan.periods
-        payments[i] = payment(loan.principal, loan.interest_rate, loan.payment_type, loan.periods)
-      else
-        payments[i] = payment(loan.principal, loan.interest_rate, loan.payment_type, loan.periods)
-      end
-      interests[i] = ((balances[i-1]).to_f * (loan.interest_rate/payment_type_yearly_frecuency(loan.payment_type))).round(2)
-      principals[i] = (payments[i] - interests[i]).round(2)
-      if i == loan.periods
-        balances[i] = (balances[i-1] - payments[i] + interests[i]).round(0)
-      else
-        balances[i] = (balances[i-1] - payments[i] + interests[i]).round(2)
-      end
-    end
-
-    # Print amortization table
-    puts "AMORTIZATION TABLE"
-    puts "-"*65
-    puts "Period\t Payment\t Principal\t Interest\t Balance"
-    for i in(1..loan.periods)
-      puts "#{i}\t #{payments[i]}\t #{principals[i]}\t #{interests[i]}\t #{balances[i]}"
-    end
-    line_feed
-  end
-
 end
 
+# ─────────────────────────────────────────────
+#  LoanCalculator (service)
+# ─────────────────────────────────────────────
 
-# Auxiliar methods
-def line_feed
-  puts "\n"
+module LoanCalculator
+  def self.fixed_payment(loan)
+    r = loan.periodic_rate
+    n = loan.periods
+    (loan.principal * (r / (1 - (1 + r)**(-n)))).round(2)
+  end
+
+  def self.total_payment(loan)
+    (fixed_payment(loan) * loan.periods).round(2)
+  end
+
+  def self.total_interest(loan)
+    (total_payment(loan) - loan.principal).round(2)
+  end
+
+  def self.amortization_schedule(loan)
+    payment   = fixed_payment(loan)
+    balance   = loan.principal
+    rows      = []
+
+    loan.periods.times do |i|
+      period   = i + 1
+      interest = (balance * loan.periodic_rate).round(2)
+      principal_paid = (payment - interest).round(2)
+
+      # Last period: absorb rounding dust so balance lands exactly at 0
+      balance = if period == loan.periods
+                  0.0
+                else
+                  (balance - principal_paid).round(2)
+                end
+
+      rows << AmortizationRow.new(period, payment, principal_paid, interest, balance)
+    end
+
+    rows
+  end
 end
 
-# New empty loan
-l = Loan.new(0,0,0,0)
+# ─────────────────────────────────────────────
+#  TUI (display service)
+# ─────────────────────────────────────────────
 
-line_feed
-print 'Write the annual interest rate percentage (e.g. 25): '
-l.interest_rate = gets.chomp.to_f/100
+module TUI
+  # Box-drawing chars
+  H  = "─"
+  V  = "│"
+  TL = "┌"; TR = "┐"; BL = "└"; BR = "┘"
+  ML = "├"; MR = "┤"; TM = "┬"; BM = "┴"; XX = "┼"
 
-print 'Write the loan principal: '
-l.principal = gets.chomp.to_f
+  # ANSI
+  RESET  = "\e[0m"
+  BOLD   = "\e[1m"
+  DIM    = "\e[2m"
+  CYAN   = "\e[36m"
+  GREEN  = "\e[32m"
+  YELLOW = "\e[33m"
 
-print 'Write the loan periods: '
-l.periods = gets.chomp.to_i
+  # Column widths  [period, payment, principal, interest, balance]
+  COL_W = [8, 12, 12, 12, 14].freeze
+  TOTAL_W = COL_W.sum + COL_W.size + 1  # inner separators + outer walls
 
-puts 'PAYMENT TYPE'
-puts "\t 1) Monthly  2) Biweekly  3) Weekly"
-print "\t Select a payment type: "
-l.payment_type = gets.chomp.to_i
-line_feed
+  # ── helpers ───────────────────────────────
 
-puts "LOAN INFORMATION"
-puts "-"*65
-puts "Principal (loan amount): $#{l.principal}"
-puts "Annual interest rate percentage: #{l.interest_rate*100}%"
-puts "Total interest to pay: $#{((l.payment(l.principal, l.interest_rate, l.payment_type, l.periods) * l.periods) - l.principal).round(2)}"
-puts "Total to pay: #{(l.payment(l.principal, l.interest_rate, l.payment_type, l.periods) * l.periods).round(2)}"
-line_feed
+  def self.currency(amount)
+    "$#{"%.2f" % amount}"
+  end
 
-puts "PAYMENTS PLAN"
-puts "-"*65
-puts "#{l.periods} #{l.payment_type_name(l.payment_type)} payments of $#{l.payment(l.principal, l.interest_rate, l.payment_type, l.periods)}"
-line_feed
+  def self.hr_top
+    TL + COL_W.map { |w| H * w }.join(TM) + TR
+  end
 
-# Print amortization table and loan general info
-l.amortization_table(l)
+  def self.hr_mid
+    ML + COL_W.map { |w| H * w }.join(XX) + MR
+  end
+
+  def self.hr_bot
+    BL + COL_W.map { |w| H * w }.join(BM) + BR
+  end
+
+  def self.row(*cells)
+    padded = cells.each_with_index.map do |cell, i|
+      cell.to_s.rjust(COL_W[i] - 1).ljust(COL_W[i])
+    end
+    V + padded.join(V) + V
+  end
+
+  def self.banner(text, width: TOTAL_W)
+    pad = [(width - text.length - 2) / 2, 0].max
+    "#{BOLD}#{CYAN}" + TL + H * (width - 2) + TR + RESET + "\n" +
+    "#{BOLD}#{CYAN}" + V  + " " * pad + text + " " * (width - 2 - pad - text.length) + V + RESET + "\n" +
+    "#{BOLD}#{CYAN}" + BL + H * (width - 2) + BR + RESET
+  end
+
+  def self.section(title)
+    "#{BOLD}#{YELLOW}  #{title}#{RESET}"
+  end
+
+  def self.kv(label, value, color: GREEN)
+    "  #{DIM}#{label.ljust(34)}#{RESET}#{BOLD}#{color}#{value}#{RESET}"
+  end
+
+  def self.thin_rule(width: TOTAL_W)
+    "  #{DIM}#{H * (width - 4)}#{RESET}"
+  end
+
+  # ── main print methods ─────────────────────
+
+  def self.print_loan_info(loan)
+    payment       = LoanCalculator.fixed_payment(loan)
+    total_pay     = LoanCalculator.total_payment(loan)
+    total_interest = LoanCalculator.total_interest(loan)
+
+    puts ""
+    puts banner("  AMORTABLE  —  Loan Calculator  ")
+    puts ""
+    puts section("LOAN INFORMATION")
+    puts thin_rule
+    puts kv("Principal:",                currency(loan.principal))
+    puts kv("Annual interest rate:",     "#{"%.4f" % (loan.annual_rate * 100)}%")
+    puts kv("Payment type:",             loan.payment_type.name)
+    puts kv("Number of periods:",        "#{loan.periods} #{loan.payment_type.name.downcase} payments")
+    puts thin_rule
+    puts kv("Payment per period:",       currency(payment))
+    puts kv("Total to pay:",             currency(total_pay))
+    puts kv("Total interest:",           currency(total_interest), color: YELLOW)
+    puts ""
+  end
+
+  def self.print_schedule(rows)
+    puts section("AMORTIZATION SCHEDULE")
+    puts ""
+    puts "  " + hr_top
+    puts "  " + row(
+      "Period", "Payment", "Principal", "Interest", "Balance"
+    ).gsub(/^./, "#{BOLD}#{CYAN}│#{RESET}").tap { |r|
+      r.gsub!(/(?<=.)│(?=.)/) { "#{CYAN}│#{RESET}" }
+    }
+    puts "  " + hr_mid
+
+    rows.each_with_index do |r, idx|
+      color = idx.even? ? "" : DIM
+      line  = "  " + row(
+        r.period,
+        currency(r.payment),
+        currency(r.principal),
+        currency(r.interest),
+        currency(r.balance)
+      )
+      puts "#{color}#{line}#{RESET}"
+    end
+
+    puts "  " + hr_bot
+    puts ""
+  end
+end
+
+# ─────────────────────────────────────────────
+#  Input helper
+# ─────────────────────────────────────────────
+
+module Prompt
+  def self.ask(label, color: TUI::CYAN)
+    print "  #{TUI::BOLD}#{color}#{label}#{TUI::RESET} "
+    gets.chomp
+  end
+
+  def self.section(title)
+    puts TUI.section(title)
+    puts TUI.thin_rule
+  end
+end
+
+# ─────────────────────────────────────────────
+#  Main
+# ─────────────────────────────────────────────
+
+if __FILE__ == $0
+  puts ""
+  Prompt.section("LOAN PARAMETERS")
+  puts ""
+
+  annual_rate  = Prompt.ask("Annual interest rate % (e.g. 25):").to_f / 100
+  principal    = Prompt.ask("Principal amount:").to_f
+  periods      = Prompt.ask("Number of periods:").to_i
+
+  puts ""
+  puts "  #{TUI::BOLD}Payment type:#{TUI::RESET}"
+  PAYMENT_TYPES.each { |k, pt| puts "    #{TUI::DIM}#{k})#{TUI::RESET} #{pt.name}" }
+  payment_type_code = Prompt.ask("Select (1/2/3):").to_i
+
+  payment_type = PAYMENT_TYPES.fetch(payment_type_code, PAYMENT_TYPES[1])
+  loan         = Loan.new(principal, annual_rate, periods, payment_type)
+  schedule     = LoanCalculator.amortization_schedule(loan)
+
+  TUI.print_loan_info(loan)
+  TUI.print_schedule(schedule)
+end

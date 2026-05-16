@@ -1,52 +1,69 @@
-# ruby-amortization-calculator
+# Amortable
 
-ruby-amortization-calculator is a loan payment calculator and an amortization schedule printer written in Ruby.
+Amortable is a loan payment calculator and amortization schedule printer written in Ruby.
 
 ## Instructions
 
 ```
 1. Download and unzip
 2. Open terminal and go to unzip directory
-3. Run script with ruby command 'ruby ruby-amortization-calculator.rb'
+3. Run script with ruby command 'ruby amortable.rb'
 ```
 
 ## Running in console
 
 ```
-Write the annual interest rate percentage (e.g. 25): 30
-Write the loan principal: 5000
-Write the loan periods: 12
-PAYMENT TYPE
-	 1) Monthly  2) Biweekly  3) Weekly
-	 Select a payment type: 3
+  LOAN PARAMETERS
+  ────────────────────────────────────────────────────────────
 
-LOAN INFORMATION
-----------------------------------------------------------------------
-Principal (loan amount): $5000.0
-Annual interest rate percentage: 30.0%
-Total interest to pay: $189.52
-Total to pay: 5189.51
+  Annual interest rate % (e.g. 25): 25
+  Principal amount: 5000
+  Number of periods: 12
 
-PAYMENTS PLAN
-----------------------------------------------------------------------
-12 weekly payments of $432.46
+  Payment type:
+    1) Monthly
+    2) Biweekly
+    3) Weekly
+  Select (1/2/3): 1
 
-AMORTIZATION TABLE
-----------------------------------------------------------------------
-Period	Payment	 Principal	 Interest	Balance
-1		432.46		 403.61		 28.85     	4596.39
-2		432.46		 405.94		 26.52	   	4190.45
-3		432.46		 408.28		 24.18	   	3782.17
-4   432.46		 410.64		 21.82	   	3371.53
-5		432.46		 413.01		 19.45	   	2958.52
-6   432.46		 415.39		 17.07	   	2543.13
-7		432.46		 417.79		 14.67	   	2125.34
-8		432.46		 420.2		 12.26	   	1705.14
-9		432.46		 422.62		 9.84		    1282.52
-10  432.46		 425.06		 7.4		    857.46
-11	432.46		 427.51		 4.95		    429.95
-12	432.46		 429.98		 2.48		    0 
+┌──────────────────────────────────────────────────────────────┐
+│                AMORTABLE  —  Loan Calculator                 │
+└──────────────────────────────────────────────────────────────┘
+
+  LOAN INFORMATION
+  ────────────────────────────────────────────────────────────
+  Principal:                        $5000.00
+  Annual interest rate:             25.0000%
+  Payment type:                     Monthly
+  Number of periods:                12 monthly payments
+  ────────────────────────────────────────────────────────────
+  Payment per period:               $475.22
+  Total to pay:                     $5702.64
+  Total interest:                   $702.64
+
+  AMORTIZATION SCHEDULE
+
+  ┌────────┬────────────┬────────────┬────────────┬──────────────┐
+  │ Period │    Payment │  Principal │   Interest │      Balance │
+  ├────────┼────────────┼────────────┼────────────┼──────────────┤
+  │      1 │    $475.22 │    $371.05 │    $104.17 │     $4628.95 │
+  │      2 │    $475.22 │    $378.78 │     $96.44 │     $4250.17 │
+  │      3 │    $475.22 │    $386.67 │     $88.55 │     $3863.50 │
+  │      4 │    $475.22 │    $394.73 │     $80.49 │     $3468.77 │
+  │      5 │    $475.22 │    $402.95 │     $72.27 │     $3065.82 │
+  │      6 │    $475.22 │    $411.35 │     $63.87 │     $2654.47 │
+  │      7 │    $475.22 │    $419.92 │     $55.30 │     $2234.55 │
+  │      8 │    $475.22 │    $428.67 │     $46.55 │     $1805.88 │
+  │      9 │    $475.22 │    $437.60 │     $37.62 │     $1368.28 │
+  │     10 │    $475.22 │    $446.71 │     $28.51 │      $921.57 │
+  │     11 │    $475.22 │    $456.02 │     $19.20 │      $465.55 │
+  │     12 │    $475.22 │    $465.52 │      $9.70 │        $0.00 │
+  └────────┴────────────┴────────────┴────────────┴──────────────┘
 ```
+
+## Screenshots
+
+![Amortable](screenshots/amortable.png)
 
 ## Authors
 
